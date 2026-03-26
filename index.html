@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VoiceBill — AI Voice Billing for Local Shops</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #020d1a;
+    --bg2: #041628;
+    --bg3: #061f35;
+    --cyan: #00d4ff;
+    --cyan2: #00a8cc;
+    --blue: #0057ff;
+    --blue2: #003ab5;
+    --text: #e8f4ff;
+    --muted: #7aa3c0;
+    --card: rgba(0,60,100,0.22);
+    --border: rgba(0,212,255,0.13);
+    --glow: 0 0 40px rgba(0,212,255,0.18);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+    overflow-x: hidden;
+  }
+
+  /* ─── NOISE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.6;
+  }
+
+  /* ─── GRADIENT ORBS ─── */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(90px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.25;
+    animation: orb-float 12s ease-in-out infinite alternate;
+  }
+  .orb1 { width: 600px; height: 600px; background: radial-gradient(circle, #0057ff, transparent); top: -200px; left: -150px; }
+  .orb2 { width: 500px; height: 500px; background: radial-gradient(circle, #00d4ff, transparent); bottom: -100px; right: -100px; animation-delay: -6s; }
+  .orb3 { width: 350px; height: 350px; background: radial-gradient(circle, #0057ff 30%, transparent); top: 40%; left: 45%; animation-delay: -3s; }
+
+  @keyframes orb-float {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(30px, -40px) scale(1.1); }
+  }
+
+  /* ─── NAV ─── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 6%;
+    background: rgba(2,13,26,0.75);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+  .nav-logo span { color: var(--cyan); }
+  .nav-links { display: flex; gap: 32px; list-style: none; }
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--cyan); }
+  .nav-cta {
+    background: linear-gradient(135deg, var(--blue), var(--cyan2));
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 22px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity 0.2s, transform 0.2s;
+    box-shadow: 0 0 20px rgba(0,87,255,0.3);
+  }
+  .nav-cta:hover { opacity: 0.88; transform: translateY(-1px); }
+
+  /* ─── SECTION WRAPPER ─── */
+  section { position: relative; z-index: 1; }
+
+  /* ─── HERO ─── */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 120px 6% 80px;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.25);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--cyan);
+    margin-bottom: 28px;
+    animation: fade-up 0.6s ease both;
+  }
+  .hero-badge::before {
+    content: '';
+    width: 7px; height: 7px;
+    background: var(--cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--cyan);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.6rem, 6vw, 5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -1.5px;
+    max-width: 820px;
+    animation: fade-up 0.7s ease 0.1s both;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(90deg, var(--cyan), var(--blue), var(--cyan));
+    background-size: 200%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 4s linear infinite;
+  }
+  @keyframes shimmer { to { background-position: 200% center; } }
+
+  .hero-sub {
+    font-size: clamp(1rem, 2vw, 1.2rem);
+    color: var(--muted);
+    max-width: 580px;
+    margin: 22px auto 40px;
+    animation: fade-up 0.7s ease 0.2s both;
+    font-weight: 300;
+  }
+
+  .hero-btns {
+    display: flex; gap: 14px; flex-wrap: wrap; justify-content: center;
+    animation: fade-up 0.7s ease 0.3s both;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--blue), var(--cyan2));
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 14px 32px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem; font-weight: 600;
+    cursor: pointer; text-decoration: none;
+    box-shadow: 0 0 30px rgba(0,87,255,0.35);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 45px rgba(0,87,255,0.5); }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--cyan);
+    border: 1px solid rgba(0,212,255,0.35);
+    border-radius: 10px;
+    padding: 14px 32px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem; font-weight: 500;
+    cursor: pointer; text-decoration: none;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .btn-secondary:hover { background: rgba(0,212,255,0.07); border-color: var(--cyan); }
+
+  /* ─── DEMO TERMINAL ─── */
+  .hero-terminal {
+    margin-top: 60px;
+    width: 100%; max-width: 520px;
+    background: rgba(4,22,40,0.9);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: var(--glow), 0 30px 80px rgba(0,0,0,0.5);
+    animation: fade-up 0.8s ease 0.4s both;
+  }
+  .terminal-bar {
+    display: flex; align-items: center; gap: 7px;
+    padding: 12px 16px;
+    background: rgba(0,40,70,0.6);
+    border-bottom: 1px solid var(--border);
+  }
+  .terminal-bar span {
+    width: 11px; height: 11px;
+    border-radius: 50%;
+  }
+  .terminal-bar span:nth-child(1) { background: #ff5f57; }
+  .terminal-bar span:nth-child(2) { background: #febc2e; }
+  .terminal-bar span:nth-child(3) { background: #28c840; }
+  .terminal-title { margin-left: 8px; font-size: 0.78rem; color: var(--muted); }
+  .terminal-body { padding: 20px; font-family: 'DM Mono', 'Courier New', monospace; font-size: 0.88rem; }
+  .t-line { display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-start; }
+  .t-role { font-weight: 600; min-width: 100px; }
+  .t-role.shop { color: var(--cyan); }
+  .t-role.sys { color: #28c840; }
+  .t-text { color: var(--text); }
+  .t-text.cmd { color: #ffd166; }
+  .cursor { display: inline-block; width: 8px; height: 14px; background: var(--cyan); margin-left: 3px; animation: blink 1s step-end infinite; vertical-align: middle; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* ─── STATS STRIP ─── */
+  .stats-strip {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: rgba(4,22,40,0.5);
+    padding: 0 6%;
+  }
+  .stat-item {
+    flex: 1; min-width: 180px;
+    padding: 36px 24px;
+    text-align: center;
+    border-right: 1px solid var(--border);
+  }
+  .stat-item:last-child { border-right: none; }
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.4rem; font-weight: 800;
+    color: var(--cyan);
+    line-height: 1;
+  }
+  .stat-label { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+
+  /* ─── SECTION TITLES ─── */
+  .section-eyebrow {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 14px;
+  }
+  h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.9rem, 4vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.8px;
+    line-height: 1.15;
+    max-width: 640px;
+  }
+  h2 span { color: var(--cyan); }
+  .section-sub {
+    color: var(--muted);
+    font-size: 1.05rem;
+    max-width: 540px;
+    margin-top: 14px;
+    font-weight: 300;
+  }
+
+  /* ─── FEATURES ─── */
+  .features {
+    padding: 100px 6%;
+  }
+  .features-header { margin-bottom: 60px; }
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 22px;
+  }
+  .feature-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 28px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+  }
+  .feature-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .feature-card:hover { transform: translateY(-5px); box-shadow: var(--glow); border-color: rgba(0,212,255,0.3); }
+  .feature-card:hover::before { opacity: 1; }
+  .feature-icon {
+    font-size: 2rem;
+    margin-bottom: 18px;
+    display: block;
+    filter: drop-shadow(0 0 10px rgba(0,212,255,0.4));
+  }
+  .feature-card h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+    color: var(--text);
+  }
+  .feature-card p { color: var(--muted); font-size: 0.92rem; line-height: 1.6; }
+
+  /* ─── HOW IT WORKS ─── */
+  .how {
+    padding: 100px 6%;
+    background: linear-gradient(180deg, transparent, rgba(0,40,80,0.2), transparent);
+  }
+  .how-inner { display: flex; gap: 80px; align-items: flex-start; flex-wrap: wrap; }
+  .how-left { flex: 1; min-width: 280px; }
+  .how-steps { flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 0; }
+  .how-step {
+    display: flex; gap: 20px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .how-step:last-child { border-bottom: none; }
+  .step-num {
+    width: 40px; height: 40px; min-width: 40px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--blue), var(--cyan2));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 0.9rem;
+    color: #fff;
+    box-shadow: 0 0 15px rgba(0,87,255,0.3);
+  }
+  .step-content h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem; font-weight: 700;
+    margin-bottom: 5px;
+  }
+  .step-content p { font-size: 0.88rem; color: var(--muted); }
+
+  /* ─── PRICING ─── */
+  .pricing {
+    padding: 100px 6%;
+    text-align: center;
+  }
+  .pricing-header { margin-bottom: 60px; }
+  .pricing-grid {
+    display: flex; gap: 24px; justify-content: center; flex-wrap: wrap;
+  }
+  .price-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 36px;
+    width: 300px;
+    text-align: left;
+    position: relative;
+    transition: transform 0.25s, box-shadow 0.25s;
+  }
+  .price-card:hover { transform: translateY(-5px); box-shadow: var(--glow); }
+  .price-card.featured {
+    border-color: var(--cyan);
+    box-shadow: var(--glow);
+    background: rgba(0,80,130,0.25);
+  }
+  .featured-tag {
+    position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(135deg, var(--blue), var(--cyan));
+    color: #fff;
+    border-radius: 100px;
+    padding: 4px 18px;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .price-plan { font-size: 0.8rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--cyan); margin-bottom: 12px; }
+  .price-amount {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.8rem; font-weight: 800;
+    color: var(--text); line-height: 1;
+  }
+  .price-amount sub { font-size: 1rem; font-weight: 400; color: var(--muted); vertical-align: baseline; }
+  .price-amount sup { font-size: 1.2rem; font-weight: 600; color: var(--cyan); }
+  .price-period { font-size: 0.82rem; color: var(--muted); margin-top: 4px; margin-bottom: 24px; }
+  .price-features { list-style: none; display: flex; flex-direction: column; gap: 11px; margin-bottom: 30px; }
+  .price-features li {
+    display: flex; align-items: flex-start; gap: 10px;
+    font-size: 0.88rem; color: var(--muted);
+  }
+  .price-features li::before { content: '✓'; color: var(--cyan); font-weight: 700; min-width: 14px; }
+  .btn-plan {
+    width: 100%;
+    padding: 13px;
+    border-radius: 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem; font-weight: 600;
+    cursor: pointer; text-align: center;
+    text-decoration: none; display: block;
+    transition: transform 0.2s, opacity 0.2s;
+  }
+  .btn-plan:hover { transform: translateY(-1px); opacity: 0.9; }
+  .btn-plan-outline { background: transparent; color: var(--cyan); border: 1px solid rgba(0,212,255,0.35); }
+  .btn-plan-fill { background: linear-gradient(135deg, var(--blue), var(--cyan2)); color: #fff; border: none; box-shadow: 0 0 25px rgba(0,87,255,0.3); }
+
+  /* ─── CONTACT ─── */
+  .contact {
+    padding: 100px 6%;
+    background: linear-gradient(180deg, transparent, rgba(0,40,80,0.15), transparent);
+  }
+  .contact-inner {
+    max-width: 900px; margin: 0 auto;
+    display: flex; gap: 60px; flex-wrap: wrap; align-items: flex-start;
+  }
+  .contact-left { flex: 1; min-width: 260px; }
+  .contact-right { flex: 1; min-width: 280px; }
+  .contact-methods { display: flex; flex-direction: column; gap: 14px; margin-top: 30px; }
+  .contact-btn {
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px 22px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-size: 0.95rem; font-weight: 500;
+    transition: transform 0.2s, box-shadow 0.2s;
+    border: 1px solid transparent;
+  }
+  .contact-btn:hover { transform: translateX(5px); }
+  .contact-btn.whatsapp {
+    background: rgba(37,211,102,0.1);
+    border-color: rgba(37,211,102,0.25);
+    color: #25d366;
+  }
+  .contact-btn.whatsapp:hover { box-shadow: 0 0 20px rgba(37,211,102,0.2); }
+  .contact-btn.email {
+    background: rgba(0,212,255,0.07);
+    border-color: rgba(0,212,255,0.2);
+    color: var(--cyan);
+  }
+  .contact-btn.email:hover { box-shadow: 0 0 20px rgba(0,212,255,0.15); }
+  .contact-btn .btn-icon { font-size: 1.5rem; }
+  .contact-btn .btn-info { display: flex; flex-direction: column; }
+  .contact-btn .btn-label { font-size: 0.72rem; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.7; }
+  .contact-btn .btn-value { font-size: 0.95rem; font-weight: 600; }
+
+  /* ─── CONTACT FORM ─── */
+  .contact-form { display: flex; flex-direction: column; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 0.8rem; font-weight: 500; color: var(--muted); letter-spacing: 0.5px; }
+  .form-group input, .form-group textarea, .form-group select {
+    background: rgba(4,22,40,0.8);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    padding: 12px 15px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+  }
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+    border-color: rgba(0,212,255,0.45);
+    box-shadow: 0 0 0 3px rgba(0,212,255,0.07);
+  }
+  .form-group textarea { height: 110px; resize: vertical; }
+  .form-group select option { background: #041628; }
+  .form-submit {
+    background: linear-gradient(135deg, var(--blue), var(--cyan2));
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem; font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 0 25px rgba(0,87,255,0.3);
+    transition: transform 0.2s, box-shadow 0.2s;
+    margin-top: 4px;
+  }
+  .form-submit:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(0,87,255,0.45); }
+  .form-success {
+    display: none;
+    background: rgba(37,211,102,0.1);
+    border: 1px solid rgba(37,211,102,0.3);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+    color: #25d366;
+    font-weight: 500;
+    font-size: 0.95rem;
+  }
+
+  /* ─── FOOTER ─── */
+  footer {
+    padding: 40px 6%;
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
+    position: relative; z-index: 1;
+  }
+  .footer-logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem; }
+  .footer-logo span { color: var(--cyan); }
+  footer p { font-size: 0.82rem; color: var(--muted); }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(28px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .reveal {
+    opacity: 0; transform: translateY(30px);
+    transition: opacity 0.65s ease, transform 0.65s ease;
+  }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 700px) {
+    .nav-links { display: none; }
+    .stat-item { min-width: 140px; }
+    .how-inner { gap: 40px; }
+    .contact-inner { gap: 40px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Voice<span>Bill</span></div>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#how">How It Works</a></li>
+    <li><a href="#pricing">Pricing</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+  <a href="#contact" class="nav-cta">Get Started</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">🎙️ AI-Powered Voice Billing — Now Available</div>
+  <h1>Bill Faster with Your <em>Voice</em> — Not Your Fingers</h1>
+  <p class="hero-sub">The smart billing platform built for local shops. Speak your items, track customers, manage inventory — all in one system.</p>
+  <div class="hero-btns">
+    <a href="#contact" class="btn-primary">🚀 Request a Demo</a>
+    <a href="#features" class="btn-secondary">See Features →</a>
+  </div>
+  <div class="hero-terminal">
+    <div class="terminal-bar">
+      <span></span><span></span><span></span>
+      <span class="terminal-title">VoiceBill — Live Billing Session</span>
+    </div>
+    <div class="terminal-body">
+      <div class="t-line"><span class="t-role shop">🎙 Shopkeeper</span><span class="t-text cmd">add 4 apple</span></div>
+      <div class="t-line"><span class="t-role sys">✅ System</span><span class="t-text">Apple ×4 added — ₹80</span></div>
+      <div class="t-line"><span class="t-role shop">🎙 Shopkeeper</span><span class="t-text cmd">add 2 milk</span></div>
+      <div class="t-line"><span class="t-role sys">✅ System</span><span class="t-text">Milk ×2 added — ₹60</span></div>
+      <div class="t-line"><span class="t-role shop">🎙 Shopkeeper</span><span class="t-text cmd">save bill</span></div>
+      <div class="t-line"><span class="t-role sys">✅ System</span><span class="t-text">Customer name?</span></div>
+      <div class="t-line"><span class="t-role shop">🎙 Shopkeeper</span><span class="t-text cmd">Ravi</span></div>
+      <div class="t-line"><span class="t-role sys">✅ System</span><span class="t-text">Bill saved — Total ₹140 🎉<span class="cursor"></span></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS STRIP -->
+<div class="stats-strip reveal">
+  <div class="stat-item">
+    <div class="stat-num">3×</div>
+    <div class="stat-label">Faster than manual billing</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">6</div>
+    <div class="stat-label">Core modules built-in</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">100%</div>
+    <div class="stat-label">Shop data isolation</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">₹199</div>
+    <div class="stat-label">Starting per month</div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="features-header reveal">
+    <span class="section-eyebrow">What You Get</span>
+    <h2>Everything a Shop Needs — <span>Nothing Extra</span></h2>
+    <p class="section-sub">Built for speed. Designed for local businesses. Powered by AI that understands how shopkeepers actually talk.</p>
+  </div>
+  <div class="features-grid">
+    <div class="feature-card reveal">
+      <span class="feature-icon">🎙️</span>
+      <h3>Voice Billing</h3>
+      <p>Just speak naturally — "add 2 milk", "remove 1 apple", "save bill". The AI understands your commands and updates the bill instantly.</p>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">🧠</span>
+      <h3>Smart Command Processing</h3>
+      <p>Handles typos, word numbers ("one milk"), and even partial matches. Says "aple"? It finds "apple". Your voice is the interface.</p>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">👥</span>
+      <h3>Customer Management</h3>
+      <p>Auto-creates customer profiles at checkout. Track purchase history, total spending, and visit count for every regular customer.</p>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">📦</span>
+      <h3>Inventory Management</h3>
+      <p>Stock auto-deducts with every bill. Get low-stock alerts before you run out. Manual stock updates supported too.</p>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">📊</span>
+      <h3>Analytics & Reports</h3>
+      <p>Daily and monthly sales summaries, top-selling products, revenue trends — all at a glance without any extra effort.</p>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">🔒</span>
+      <h3>Multi-Shop Isolation</h3>
+      <p>Running multiple shops? Each shop's data — products, customers, bills — is fully isolated. Zero data leaks between accounts.</p>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">🧾</span>
+      <h3>Receipt Generation</h3>
+      <p>Generate clean receipts after every bill. Print, export as PDF, or share directly on WhatsApp with a single tap.</p>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">🔐</span>
+      <h3>Secure Authentication</h3>
+      <p>JWT-based login, password encryption, and shop-level API protection. Your data stays yours — always.</p>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">⌨️</span>
+      <h3>Voice + Text Hybrid</h3>
+      <p>Voice is primary — but if the mic isn't available, type the same commands. The same AI engine processes both inputs.</p>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="how-inner">
+    <div class="how-left reveal">
+      <span class="section-eyebrow">Workflow</span>
+      <h2>From Voice to <span>Saved Bill</span> in Seconds</h2>
+      <p class="section-sub">No training required. No complicated UI. Your shopkeeper speaks — the system takes care of the rest.</p>
+      <br/><br/>
+      <a href="#contact" class="btn-primary" style="display:inline-block; text-decoration:none;">Try a Demo →</a>
+    </div>
+    <div class="how-steps reveal">
+      <div class="how-step">
+        <div class="step-num">01</div>
+        <div class="step-content">
+          <h4>Shopkeeper Speaks</h4>
+          <p>Voice input is captured in the browser — no extra hardware needed. Works on phones and desktops.</p>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="step-num">02</div>
+        <div class="step-content">
+          <h4>Speech → Text → Intent</h4>
+          <p>Voice converts to text. The AI parses the command — item name, quantity, action (add/remove/save).</p>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="step-num">03</div>
+        <div class="step-content">
+          <h4>Smart Product Matching</h4>
+          <p>Even with pronunciation errors, the system matches to the closest product using string similarity algorithms.</p>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="step-num">04</div>
+        <div class="step-content">
+          <h4>Bill Updates Instantly</h4>
+          <p>Items, quantities, and totals update in real time. No button mashing. No page reloads.</p>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="step-num">05</div>
+        <div class="step-content">
+          <h4>Save & Receipt</h4>
+          <p>Say "save bill", enter customer name — done. Receipt generated, inventory updated, history recorded.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing" id="pricing">
+  <div class="pricing-header reveal">
+    <span class="section-eyebrow">Pricing</span>
+    <h2 style="margin:0 auto;">Simple Pricing for <span>Every Shop</span></h2>
+    <p class="section-sub" style="margin:14px auto 0;">No hidden charges. Cancel anytime. Start saving time from day one.</p>
+  </div>
+  <div class="pricing-grid reveal">
+    <div class="price-card">
+      <div class="price-plan">Starter</div>
+      <div class="price-amount"><sup>₹</sup>149<sub>/mo</sub></div>
+      <div class="price-period">Per shop · billed monthly</div>
+      <ul class="price-features">
+        <li>Voice billing</li>
+        <li>Up to 500 products</li>
+        <li>Customer management</li>
+        <li>Inventory tracking</li>
+        <li>Basic reports</li>
+        <li>WhatsApp receipts</li>
+      </ul>
+      <a href="#contact" class="btn-plan btn-plan-outline">Get Started</a>
+    </div>
+    <div class="price-card featured">
+      <div class="featured-tag">⭐ Most Popular</div>
+      <div class="price-plan">Growth</div>
+      <div class="price-amount"><sup>₹</sup>299<sub>/mo</sub></div>
+      <div class="price-period">Per shop · billed monthly</div>
+      <ul class="price-features">
+        <li>Everything in Starter</li>
+        <li>Unlimited products</li>
+        <li>Advanced analytics</li>
+        <li>Multi-device access</li>
+        <li>Low stock alerts</li>
+        <li>PDF export</li>
+        <li>Priority support</li>
+      </ul>
+      <a href="#contact" class="btn-plan btn-plan-fill">Get Started</a>
+    </div>
+    <div class="price-card">
+      <div class="price-plan">Multi-Shop</div>
+      <div class="price-amount" style="font-size:2rem;">Custom</div>
+      <div class="price-period">2+ shops · volume pricing</div>
+      <ul class="price-features">
+        <li>Everything in Growth</li>
+        <li>Multiple shop accounts</li>
+        <li>Centralized dashboard</li>
+        <li>Data isolation guaranteed</li>
+        <li>Dedicated onboarding</li>
+        <li>Custom integrations</li>
+      </ul>
+      <a href="#contact" class="btn-plan btn-plan-outline">Contact Us</a>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="contact" id="contact">
+  <div class="contact-inner">
+    <div class="contact-left reveal">
+      <span class="section-eyebrow">Get In Touch</span>
+      <h2>Ready to Speed Up <span>Your Shop?</span></h2>
+      <p class="section-sub">Reach out for a free demo, pricing details, or any questions. I'll get back to you within a few hours.</p>
+      <div class="contact-methods">
+        <a href="https://wa.me/918610151644?text=Hi%2C%20I%27m%20interested%20in%20VoiceBill%20demo" target="_blank" class="contact-btn whatsapp">
+          <span class="btn-icon">💬</span>
+          <span class="btn-info">
+            <span class="btn-label">WhatsApp</span>
+            <span class="btn-value">Chat with us directly</span>
+          </span>
+        </a>
+        <a href="mailto:voicebillin@gmail.com" class="contact-btn email">
+          <span class="btn-icon">✉️</span>
+          <span class="btn-info">
+            <span class="btn-label">Email</span>
+            <span class="btn-value">voicebillin@gmail.com</span>
+          </span>
+        </a>
+      </div>
+    </div>
+    <div class="contact-right reveal">
+      <form class="contact-form" id="contactForm">
+        <div class="form-group">
+          <label>Your Name</label>
+          <input type="text" placeholder="Ravi Kumar" id="name" required />
+        </div>
+        <div class="form-group">
+          <label>Phone / WhatsApp</label>
+          <input type="tel" placeholder="+91 98765 43210" id="phone" required />
+        </div>
+        <div class="form-group">
+          <label>Shop Type</label>
+          <select id="shopType">
+            <option value="">Select your shop type</option>
+            <option>Grocery / Kirana</option>
+            <option>Vegetable / Fruit Shop</option>
+            <option>Medical / Pharmacy</option>
+            <option>Bakery / Sweets</option>
+            <option>Electronics</option>
+            <option>Clothing / Textile</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Message (optional)</label>
+          <textarea id="message" placeholder="Tell me a bit about your shop or what you need…"></textarea>
+        </div>
+        <button type="submit" class="form-submit">Send Message 🚀</button>
+        <div class="form-success" id="formSuccess">✅ Message sent! I'll reach out to you soon on WhatsApp or email.</div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">Voice<span>Bill</span></div>
+  <p>© 2025 VoiceBill. Built for local shops across India.</p>
+  <p style="color:var(--cyan); font-size:0.8rem;">Made with ❤️ for small businesses</p>
+</footer>
+
+<script>
+  // ─── Reveal on scroll ───
+  const reveals = document.querySelectorAll('.reveal');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach((e, i) => {
+      if (e.isIntersecting) {
+        setTimeout(() => e.target.classList.add('visible'), i * 80);
+        observer.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.1 });
+  reveals.forEach(el => observer.observe(el));
+
+  // ─── Contact form mock submit ───
+  document.getElementById('contactForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+
+  const btn = this.querySelector('.form-submit');
+  btn.textContent = 'Sending…';
+  btn.disabled = true;
+
+  const name = document.getElementById('name').value;
+  const phone = document.getElementById('phone').value;
+  const shopType = document.getElementById('shopType').value;
+  const message = document.getElementById('message').value;
+
+  const text = `New Shop Inquiry
+Name: ${name}
+Phone: ${phone}
+Shop Type: ${shopType}
+Message: ${message}`;
+
+  const whatsappNumber = "918610151644"; // replace with your number
+
+  const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(text)}`;
+
+  setTimeout(() => {
+
+    // open whatsapp
+    window.open(url, "_blank");
+
+    // UI success animation
+    btn.style.display = 'none';
+    document.getElementById('formSuccess').style.display = 'block';
+
+  }, 1200);
+});
+  // ─── Smooth active nav highlight ───
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('.nav-links a');
+  window.addEventListener('scroll', () => {
+    let current = '';
+    sections.forEach(s => {
+      if (window.scrollY >= s.offsetTop - 120) current = s.id;
+    });
+    navLinks.forEach(a => {
+      a.style.color = a.getAttribute('href') === '#' + current ? 'var(--cyan)' : '';
+    });
+  });
+</script>
+</body>
+</html>
